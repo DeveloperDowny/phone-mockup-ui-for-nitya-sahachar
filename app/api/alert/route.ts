@@ -1,6 +1,7 @@
 // Webhook for the Nitya Sahachar main app, and the live state for the phones page.
 //
-// POST /api/alert   { "stage": 1 | 2 | 3, "symptoms": ["Seene mein dard"], "said": "what she said" }
+// POST /api/alert   { "stage": 1 | 2 | 3, "symptoms": ["Seene mein dard"], "said": "what she said",
+//                    "replies": ["what Sahachar replied"], "note": "📴 Call kat gayi" }
 // GET  /api/alert   → current state
 
 import { NextResponse } from "next/server";
@@ -36,6 +37,12 @@ export async function POST(req: Request) {
   input.symptoms = (input.symptoms ?? []).filter((s) => typeof s === "string").slice(0, 8);
   if (input.said !== undefined && typeof input.said !== "string") input.said = undefined;
   if (input.said) input.said = input.said.slice(0, 300);
+  input.replies = (Array.isArray(input.replies) ? input.replies : [])
+    .filter((r) => typeof r === "string" && r.trim())
+    .slice(0, 6)
+    .map((r) => r.slice(0, 300));
+  if (input.note !== undefined && typeof input.note !== "string") input.note = undefined;
+  if (input.note) input.note = input.note.slice(0, 200);
 
   try {
     const { state, now } = await load();

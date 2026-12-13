@@ -3,8 +3,10 @@
 
 import { ESCALATE_AFTER, type StageId } from "./scenario";
 
-export interface SaidLine {
+/** One line of the conversation on Kaushalya's phone: her words, Sahachar's reply, or a note (call dropped). */
+export interface ChatEntry {
   stage: StageId;
+  from: "her" | "sahachar" | "note";
   text: string;
 }
 
@@ -12,7 +14,7 @@ export interface StoredState {
   stage: StageId | null;
   at: number; // server time (ms) when this stage started
   symptoms: string[];
-  said: SaidLine[];
+  chat: ChatEntry[];
   responded: boolean;
   version: number;
 }
@@ -20,7 +22,7 @@ export interface StoredState {
 /** An alert older than this is finished: a new message starts a fresh alert. */
 const STALE_AFTER = 15 * 60 * 1000;
 
-const EMPTY: StoredState = { stage: null, at: 0, symptoms: [], said: [], responded: false, version: 0 };
+const EMPTY: StoredState = { stage: null, at: 0, symptoms: [], chat: [], responded: false, version: 0 };
 
 async function rpc<T>(fn: string, body: object): Promise<T> {
   const url = process.env.SUPABASE_URL;
@@ -41,6 +43,7 @@ async function rpc<T>(fn: string, body: object): Promise<T> {
 export async function load(): Promise<{ state: StoredState; now: number }> {
   const row = await rpc<{ state: Partial<StoredState>; now: number }>("nitya_mockup_get", {});
   let state: StoredState = { ...EMPTY, ...(row?.state ?? {}) };
+  if (!Array.isArray(state.chat)) state.chat = [];
   const now = row.now;
   if (state.stage === 2 && !state.responded && now - state.at >= ESCALATE_AFTER) {
     state = { ...state, stage: 3, at: state.at + ESCALATE_AFTER, version: now };
@@ -57,6 +60,10 @@ export interface AlertInput {
   stage?: StageId | null;
   symptoms?: string[];
   said?: string;
+  /** What Sahachar replied, line by line. */
+  replies?: string[];
+  /** A short note shown in the chat, e.g. the call dropped. */
+  note?: string;
   /** Admin page: replace the state instead of merging into it. */
   replace?: boolean;
   /** A phone tapped Yes/No: someone responded, so no automatic stage 3. */
@@ -72,20 +79,24 @@ export function apply(cur: StoredState, input: AlertInput, now: number): StoredS
   if (stage === null) return { ...EMPTY, version: now };
 
   if (input.replace) {
-    return { stage, at: now, symptoms: unique(input.symptoms ?? []), said: [], responded: false, version: now };
+    return { stage, at: now, symptoms: unique(input.symptoms ?? []), chat: [], responded: false, version: now };
   }
 
-  // From the main app: an alert only moves up (1 → 2 → 3). Symptoms and her words add up.
+  // From the main app: an alert only moves up (1 → 2 → 3). Symptoms and the conversation add up.
   const active = cur.stage !== null && now - cur.at < STALE_AFTER;
   const base = active ? cur : EMPTY;
   const raised = !active || stage > (cur.stage as StageId);
   const newStage = raised ? stage : (cur.stage as StageId);
-  const said = input.said?.trim() ? [...base.said, { stage: newStage, text: input.said.trim() }] : base.said;
+  const added: ChatEntry[] = [
+    ...(input.said?.trim() ? [{ stage: newStage, from: "her" as const, text: input.said.trim() }] : []),
+    ...(input.replies ?? []).map((text) => ({ stage: newStage, from: "sahachar" as const, text })),
+    ...(input.note?.trim() ? [{ stage: newStage, from: "note" as const, text: input.note.trim() }] : []),
+  ];
   return {
     stage: newStage,
     at: raised ? now : cur.at,
     symptoms: unique([...base.symptoms, ...(input.symptoms ?? [])]),
-    said: said.slice(-8),
+    chat: [...base.chat, ...added].slice(-16),
     responded: raised ? false : base.responded,
     version: now,
   };
@@ -96,7 +107,7 @@ export function view(state: StoredState, now: number) {
   return {
     stage: state.stage,
     symptoms: state.symptoms,
-    said: state.said,
+    chat: state.chat,
     responded: state.responded,
     version: state.version,
     ageMs: state.stage ? Math.max(0, now - state.at) : 0,

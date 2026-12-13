@@ -6,7 +6,7 @@ import { ESCALATE_AFTER, PERSONAS, RING_DURATION, RING_GAP, STAGES, type Persona
 import { setAlert, useAlertState, useNow } from "@/lib/sync";
 
 export default function PhonesPage() {
-  const { stage: stageId, triggeredAt, symptoms, said, responded } = useAlertState();
+  const { stage: stageId, triggeredAt, symptoms, chat, responded } = useAlertState();
   const now = useNow();
   const stage = STAGES.find((s) => s.id === stageId) ?? null;
 
@@ -80,7 +80,7 @@ export default function PhonesPage() {
               callNumber={callNumber}
               clock={clock}
               symptoms={symptoms}
-              said={said}
+              chat={chat}
             />
           );
         })}

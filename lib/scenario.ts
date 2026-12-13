@@ -107,10 +107,10 @@ export interface ChatLine {
 export const CHAT: ChatLine[] = [
   { stage: 1, from: "her", text: "Mujhe chakkar aa raha hai 😟" },
   { stage: 1, from: "her", text: "Khadi nahi ho pa rahi" },
-  { stage: 1, from: "sahachar", text: "Aap aaram se baith jaiye. Main parivaar aur padosiyon ko bata rahi hoon." },
+  { stage: 1, from: "sahachar", text: "Aap aaram se baith jaiye. Main parivaar aur padosiyon ko bata raha hoon." },
   { stage: 2, from: "her", text: "Seene mein dard ho raha hai" },
   { stage: 2, from: "her", text: "Saans phool rahi hai, paseena bhi aa raha hai" },
-  { stage: 2, from: "sahachar", text: "Doctor ki jarurat hai. Main sabko call kar rahi hoon. Hilna mat." },
+  { stage: 2, from: "sahachar", text: "Doctor ki zaroorat hai. Main sabko call kar raha hoon. Hiliye mat." },
   { stage: 3, from: "sahachar", text: "Kisi ne jawab nahi diya. Maine doctor ko inform kar diya hai 🏥" },
   { stage: 3, from: "sahachar", text: "Madad aa rahi hai. Darwaza khula rakhiye agar ho sake." },
 ];
@@ -119,4 +119,4 @@ export const CHAT: ChatLine[] = [
 export const RING_GAP = 1500;
 export const RING_DURATION = 7000;
 /** Stage 2 with no Yes/No tap for this long becomes stage 3 (hospital informed). */
-export const ESCALATE_AFTER = 30000;
+export const ESCALATE_AFTER = 20000;

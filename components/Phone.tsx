@@ -9,7 +9,7 @@ import {
   type Stage,
   type StageBehaviour,
 } from "@/lib/scenario";
-import { respond, type SaidLine } from "@/lib/sync";
+import { respond, type ChatEntry } from "@/lib/sync";
 
 export type PhoneStatus = "idle" | "waiting" | "ringing" | "delivered";
 
@@ -20,10 +20,10 @@ interface Props {
   callNumber: number | null;
   clock: string;
   symptoms: string[];
-  said: SaidLine[];
+  chat: ChatEntry[];
 }
 
-export default function Phone({ persona, stage, status, callNumber, clock, symptoms, said }: Props) {
+export default function Phone({ persona, stage, status, callNumber, clock, symptoms, chat }: Props) {
   const isPatient = persona.id === "patient";
   const behaviour = stage?.behaviour[persona.id];
   const active = isPatient ? !!stage : status === "ringing" || status === "delivered";
@@ -50,7 +50,7 @@ export default function Phone({ persona, stage, status, callNumber, clock, sympt
           <StatusBar clock={clock} />
 
           {isPatient ? (
-            <PatientScreen persona={persona} stage={stage} said={said} />
+            <PatientScreen persona={persona} stage={stage} chat={chat} />
           ) : active && behaviour && stage ? (
             <AlertScreen persona={persona} behaviour={behaviour} symptoms={symptoms} ringing={status === "ringing"} key={stage.id} />
           ) : (
@@ -201,21 +201,10 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-/** Her own words from the call replace the scripted ones; Sahachar's replies stay as written. */
-function chatLines(stageId: number, said: SaidLine[]): ChatLine[] {
-  const shown = CHAT.filter((c) => c.stage <= stageId);
-  if (said.length === 0) return shown;
-  const heard = new Set(said.map((s) => s.stage));
-  const lines: ChatLine[] = [];
-  for (let s = 1; s <= stageId; s++) {
-    for (const l of said.filter((x) => x.stage === s)) lines.push({ stage: l.stage, from: "her", text: l.text });
-    if (heard.has(s as ChatLine["stage"]) || s === 3) lines.push(...shown.filter((c) => c.stage === s && c.from === "sahachar"));
-  }
-  return lines;
-}
-
-function PatientScreen({ persona, stage, said }: { persona: Persona; stage: Stage | null; said: SaidLine[] }) {
-  const lines = stage ? chatLines(stage.id, said) : [];
+function PatientScreen({ persona, stage, chat }: { persona: Persona; stage: Stage | null; chat: ChatEntry[] }) {
+  // A live call shows the real conversation, as it happens. The admin page's alerts show the scripted one.
+  const live = chat.length > 0;
+  const lines: (ChatLine | ChatEntry)[] = !stage ? [] : live ? chat : CHAT.filter((c) => c.stage <= stage.id);
   const firstNew = lines.findIndex((l) => stage && l.stage === stage.id);
   return (
     <div className="chat">
@@ -223,7 +212,7 @@ function PatientScreen({ persona, stage, said }: { persona: Persona; stage: Stag
         <div className="chat-avatar">🤖</div>
         <div>
           <div className="chat-title">Nitya Sahachar</div>
-          <div className="chat-sub">{stage ? "online · madad kar rahi hai" : "online"}</div>
+          <div className="chat-sub">{stage ? "online · madad kar raha hai" : "online"}</div>
         </div>
       </div>
 
@@ -240,7 +229,7 @@ function PatientScreen({ persona, stage, said }: { persona: Persona; stage: Stag
             <div
               key={i}
               className={`bubble ${l.from} ${l.stage === stage.id ? "new" : ""}`}
-              style={{ animationDelay: `${l.stage === stage.id ? (i - firstNew) * 0.6 : 0}s` }}
+              style={{ animationDelay: `${!live && l.stage === stage.id ? (i - firstNew) * 0.6 : 0}s` }}
             >
               {l.text}
             </div>

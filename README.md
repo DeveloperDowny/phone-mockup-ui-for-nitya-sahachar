@@ -9,12 +9,17 @@ Alerts and symptoms come live from the Nitya Sahachar main app (the voice agent)
 The main app posts what the elder said to `POST /api/alert`:
 
 ```json
-{ "stage": 2, "symptoms": ["Seene mein dard", "Saans phool rahi hai"], "said": "सीने में दर्द हो रहा है" }
+{
+  "stage": 2,
+  "symptoms": ["Seene mein dard", "Saans phool rahi hai"],
+  "said": "सीने में दर्द हो रहा है",
+  "replies": ["डॉक्टर की ज़रूरत है। मैं सबको कॉल कर रहा हूँ। हिलिए मत।", "और कुछ हो रहा है आपको?"]
+}
 ```
 
-- Stage 1: she asks for help, or says she is dizzy or fell. Stage 2: chest pain, breathlessness, sweating or fainting.
-- An alert only moves up. Symptoms and her words add up across messages.
-- Stage 2 shows a 30-second countdown. If nobody taps Yes or No on a phone, it becomes stage 3 (hospital informed).
+- Stage 1: she asks for help, or says she is dizzy or fell. Stage 2: chest pain, breathlessness, sweating or fainting. Stage 3: she says it is very bad, or asks for help fast.
+- An alert only moves up. Symptoms add up across messages, and Kaushalya's phone shows the real conversation: her words and Sahachar's replies. An optional `note` shows a small line in the chat (for example, the call dropped).
+- Stage 2 shows a 20-second countdown (the voice agent uses the same 20 seconds). If nobody taps Yes or No on a phone, it becomes stage 3 (hospital informed).
 - `{ "stage": null }` resets all phones.
 
 The state lives in one Supabase row (table `nitya_mockup_state`). Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (see `.env.example`; for local runs put them in `.env.local`).

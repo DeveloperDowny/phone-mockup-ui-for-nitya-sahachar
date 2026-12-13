@@ -6,8 +6,9 @@
 import { useEffect, useState } from "react";
 import { SYMPTOMS, type StageId } from "./scenario";
 
-export interface SaidLine {
+export interface ChatEntry {
   stage: StageId;
+  from: "her" | "sahachar" | "note";
   text: string;
 }
 
@@ -15,15 +16,15 @@ export interface AlertState {
   stage: StageId | null;
   triggeredAt: number; // this browser's clock
   symptoms: string[];
-  /** The elder's own words from the call. Empty when the alert came from the admin page. */
-  said: SaidLine[];
+  /** The live conversation from the call. Empty when the alert came from the admin page. */
+  chat: ChatEntry[];
   responded: boolean;
 }
 
 interface ServerView {
   stage: StageId | null;
   symptoms: string[];
-  said: SaidLine[];
+  chat: ChatEntry[];
   responded: boolean;
   version: number;
   ageMs: number;
@@ -32,7 +33,7 @@ interface ServerView {
 const KEY = "nitya-sahachar-alert";
 const CHANNEL = "nitya-sahachar";
 const POLL_MS = 1000;
-const EMPTY: AlertState = { stage: null, triggeredAt: 0, symptoms: [], said: [], responded: false };
+const EMPTY: AlertState = { stage: null, triggeredAt: 0, symptoms: [], chat: [], responded: false };
 
 function read(): AlertState {
   try {
@@ -102,7 +103,7 @@ export function useAlertState(): AlertState {
               stage: v.stage,
               triggeredAt: Date.now() - v.ageMs,
               symptoms: v.symptoms ?? [],
-              said: v.said ?? [],
+              chat: v.chat ?? [],
               responded: !!v.responded,
             };
             setState(next);
