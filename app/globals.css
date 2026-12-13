@@ -508,6 +508,18 @@ button {
 
 .q-btns .yes { background: #16a34a; }
 .q-btns .no { background: #dc2626; }
+.q-btns button { cursor: pointer; transition: opacity 0.2s, transform 0.1s; }
+.q-btns button:active { transform: scale(0.94); }
+.q-btns.answered button:not(.picked) { opacity: 0.3; }
+.q-btns .yes.picked { box-shadow: 0 0 0 0.6cqw #fff, 0 0 0 1.1cqw #16a34a; }
+.q-btns .no.picked { box-shadow: 0 0 0 0.6cqw #fff, 0 0 0 1.1cqw #dc2626; }
+
+.stage-timer {
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stage-timer.ok { color: #4ade80; }
 
 /* Patient chat */
 

@@ -2,11 +2,11 @@
 
 import { useEffect } from "react";
 import Phone, { type PhoneStatus } from "@/components/Phone";
-import { PERSONAS, RING_DURATION, RING_GAP, STAGES, type PersonaId } from "@/lib/scenario";
+import { ESCALATE_AFTER, PERSONAS, RING_DURATION, RING_GAP, STAGES, type PersonaId } from "@/lib/scenario";
 import { setAlert, useAlertState, useNow } from "@/lib/sync";
 
 export default function PhonesPage() {
-  const { stage: stageId, triggeredAt } = useAlertState();
+  const { stage: stageId, triggeredAt, symptoms, said, responded } = useAlertState();
   const now = useNow();
   const stage = STAGES.find((s) => s.id === stageId) ?? null;
 
@@ -47,6 +47,14 @@ export default function PhonesPage() {
             <span className="stage-pill">Stage {stage.id}</span>
             <span className="stage-title">{stage.title}</span>
             <span className="stage-trigger">{stage.trigger}</span>
+            {stage.id === 2 &&
+              (responded ? (
+                <span className="stage-timer ok">✓ Jawab mil gaya</span>
+              ) : (
+                <span className="stage-timer">
+                  Hospital in {Math.max(0, Math.ceil((ESCALATE_AFTER - elapsed) / 1000))}s
+                </span>
+              ))}
           </div>
         ) : (
           <div className="stage-info muted">Waiting for an alert…</div>
@@ -64,7 +72,16 @@ export default function PhonesPage() {
         {PERSONAS.map((p) => {
           const { status, callNumber } = statusOf(p.id);
           return (
-            <Phone key={p.id} persona={p} stage={stage} status={status} callNumber={callNumber} clock={clock} />
+            <Phone
+              key={p.id}
+              persona={p}
+              stage={stage}
+              status={status}
+              callNumber={callNumber}
+              clock={clock}
+              symptoms={symptoms}
+              said={said}
+            />
           );
         })}
       </section>

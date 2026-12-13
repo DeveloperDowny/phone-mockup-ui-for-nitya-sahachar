@@ -1,13 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import {
   CHAT,
   PATIENT,
-  SYMPTOMS,
+  type ChatLine,
   type Persona,
   type Stage,
   type StageBehaviour,
 } from "@/lib/scenario";
+import { respond, type SaidLine } from "@/lib/sync";
 
 export type PhoneStatus = "idle" | "waiting" | "ringing" | "delivered";
 
@@ -17,9 +19,11 @@ interface Props {
   status: PhoneStatus;
   callNumber: number | null;
   clock: string;
+  symptoms: string[];
+  said: SaidLine[];
 }
 
-export default function Phone({ persona, stage, status, callNumber, clock }: Props) {
+export default function Phone({ persona, stage, status, callNumber, clock, symptoms, said }: Props) {
   const isPatient = persona.id === "patient";
   const behaviour = stage?.behaviour[persona.id];
   const active = isPatient ? !!stage : status === "ringing" || status === "delivered";
@@ -46,9 +50,9 @@ export default function Phone({ persona, stage, status, callNumber, clock }: Pro
           <StatusBar clock={clock} />
 
           {isPatient ? (
-            <PatientScreen persona={persona} stage={stage} />
+            <PatientScreen persona={persona} stage={stage} said={said} />
           ) : active && behaviour && stage ? (
-            <AlertScreen persona={persona} behaviour={behaviour} ringing={status === "ringing"} key={stage.id} />
+            <AlertScreen persona={persona} behaviour={behaviour} symptoms={symptoms} ringing={status === "ringing"} key={stage.id} />
           ) : (
             <LockScreen persona={persona} clock={clock} waiting={status === "waiting"} />
           )}
@@ -105,13 +109,20 @@ function LockScreen({ persona, clock, waiting }: { persona: Persona; clock: stri
 function AlertScreen({
   persona,
   behaviour,
+  symptoms,
   ringing,
 }: {
   persona: Persona;
   behaviour: StageBehaviour;
+  symptoms: string[];
   ringing: boolean;
 }) {
   const { message, showSymptoms, questions, extras } = behaviour;
+  const [answered, setAnswered] = useState<Record<string, "yes" | "no">>({});
+  const answer = (q: string, a: "yes" | "no") => {
+    setAnswered((cur) => ({ ...cur, [q]: a }));
+    respond();
+  };
   return (
     <div className="alert-screen">
       <div className={`call-strip ${ringing ? "ringing" : ""}`}>
@@ -125,9 +136,9 @@ function AlertScreen({
       <div className="msg-card">
         <div className="msg-from">Nitya Sahachar · abhi</div>
         <div className="msg-text">{message}</div>
-        {showSymptoms && (
+        {showSymptoms && symptoms.length > 0 && (
           <div className="symptoms">
-            {SYMPTOMS.map((s) => (
+            {symptoms.map((s) => (
               <span key={s} className="chip">{s}</span>
             ))}
           </div>
@@ -165,9 +176,13 @@ function AlertScreen({
           {questions.map((q) => (
             <div key={q} className="question">
               <span>{q}</span>
-              <span className="q-btns">
-                <button type="button" className="yes">Yes</button>
-                <button type="button" className="no">No</button>
+              <span className={`q-btns ${answered[q] ? "answered" : ""}`}>
+                <button type="button" className={`yes ${answered[q] === "yes" ? "picked" : ""}`} onClick={() => answer(q, "yes")}>
+                  Yes
+                </button>
+                <button type="button" className={`no ${answered[q] === "no" ? "picked" : ""}`} onClick={() => answer(q, "no")}>
+                  No
+                </button>
               </span>
             </div>
           ))}
@@ -186,8 +201,21 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function PatientScreen({ persona, stage }: { persona: Persona; stage: Stage | null }) {
-  const lines = stage ? CHAT.filter((c) => c.stage <= stage.id) : [];
+/** Her own words from the call replace the scripted ones; Sahachar's replies stay as written. */
+function chatLines(stageId: number, said: SaidLine[]): ChatLine[] {
+  const shown = CHAT.filter((c) => c.stage <= stageId);
+  if (said.length === 0) return shown;
+  const heard = new Set(said.map((s) => s.stage));
+  const lines: ChatLine[] = [];
+  for (let s = 1; s <= stageId; s++) {
+    for (const l of said.filter((x) => x.stage === s)) lines.push({ stage: l.stage, from: "her", text: l.text });
+    if (heard.has(s as ChatLine["stage"]) || s === 3) lines.push(...shown.filter((c) => c.stage === s && c.from === "sahachar"));
+  }
+  return lines;
+}
+
+function PatientScreen({ persona, stage, said }: { persona: Persona; stage: Stage | null; said: SaidLine[] }) {
+  const lines = stage ? chatLines(stage.id, said) : [];
   const firstNew = lines.findIndex((l) => stage && l.stage === stage.id);
   return (
     <div className="chat">

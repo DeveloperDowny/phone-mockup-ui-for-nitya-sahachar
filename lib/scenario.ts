@@ -35,6 +35,7 @@ export const PATIENT = {
   location: "Ghar no. 14, Mantha Road, Jalna 431203",
 };
 
+/** Fallback symptoms for the admin page. Live alerts bring their own from the main app. */
 export const SYMPTOMS = ["Seene mein dard", "Saans phool rahi hai", "Paseena aa raha hai"];
 
 export type Extra = "abha" | "history" | "location";
@@ -55,7 +56,7 @@ export interface Stage {
   behaviour: Partial<Record<PersonaId, StageBehaviour>>;
 }
 
-const s1Base = { message: "Kaushalya ko chakkar aa rhi hai, kisiki madad chahiye", showSymptoms: false, questions: [] };
+const s1Base = { message: "Kaushalya ko kisiki madad chahiye", showSymptoms: true, questions: [] };
 const s2Base = { message: "Emergency: Doctor ki jarurat hai", showSymptoms: true, questions: ["Is she safe?", "Should I call doctor?"] };
 const s3Base = { message: "Emergency: Doctor ko inform kar diya hai", showSymptoms: true, questions: ["Should I cancel?"] };
 
@@ -117,3 +118,5 @@ export const CHAT: ChatLine[] = [
 /** Timing (ms) */
 export const RING_GAP = 1500;
 export const RING_DURATION = 7000;
+/** Stage 2 with no Yes/No tap for this long becomes stage 3 (hospital informed). */
+export const ESCALATE_AFTER = 30000;
