@@ -16,13 +16,18 @@ export interface StoredState {
   symptoms: string[];
   chat: ChatEntry[];
   responded: boolean;
+  /** Closed: she said she is okay, or family tapped "Is she safe? → Yes". No automatic stage 3 after this. */
+  resolved: boolean;
+  resolvedBy?: "elder" | "family";
+  /** The main app's id for this emergency (it stays the same across a call back). */
+  alertId?: string;
   version: number;
 }
 
 /** An alert older than this is finished: a new message starts a fresh alert. */
 const STALE_AFTER = 15 * 60 * 1000;
 
-const EMPTY: StoredState = { stage: null, at: 0, symptoms: [], chat: [], responded: false, version: 0 };
+const EMPTY: StoredState = { stage: null, at: 0, symptoms: [], chat: [], responded: false, resolved: false, version: 0 };
 
 async function rpc<T>(fn: string, body: object): Promise<T> {
   const url = process.env.SUPABASE_URL;
@@ -45,7 +50,7 @@ export async function load(): Promise<{ state: StoredState; now: number }> {
   let state: StoredState = { ...EMPTY, ...(row?.state ?? {}) };
   if (!Array.isArray(state.chat)) state.chat = [];
   const now = row.now;
-  if (state.stage === 2 && !state.responded && now - state.at >= ESCALATE_AFTER) {
+  if (state.stage === 2 && !state.responded && !state.resolved && now - state.at >= ESCALATE_AFTER) {
     state = { ...state, stage: 3, at: state.at + ESCALATE_AFTER, version: now };
     await save(state);
   }
@@ -68,22 +73,39 @@ export interface AlertInput {
   replace?: boolean;
   /** A phone tapped Yes/No: someone responded, so no automatic stage 3. */
   action?: "respond";
+  /** With action "respond": the tap was "Is she safe? → Yes", which closes the emergency. */
+  safe?: boolean;
+  /** From the main app: the emergency is closed (she said she is okay). */
+  resolved?: boolean;
+  alertId?: string;
 }
 
 const unique = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
 
 export function apply(cur: StoredState, input: AlertInput, now: number): StoredState {
-  if (input.action === "respond") return { ...cur, responded: true, version: now };
+  if (input.action === "respond") {
+    if (!cur.stage) return cur;
+    const closes = !!input.safe && !cur.resolved;
+    return {
+      ...cur,
+      responded: true,
+      resolved: cur.resolved || closes,
+      resolvedBy: closes ? "family" : cur.resolvedBy,
+      version: now,
+    };
+  }
 
   const stage = input.stage ?? null;
   if (stage === null) return { ...EMPTY, version: now };
 
   if (input.replace) {
-    return { stage, at: now, symptoms: unique(input.symptoms ?? []), chat: [], responded: false, version: now };
+    return { stage, at: now, symptoms: unique(input.symptoms ?? []), chat: [], responded: false, resolved: false, version: now };
   }
 
   // From the main app: an alert only moves up (1 → 2 → 3). Symptoms and the conversation add up.
-  const active = cur.stage !== null && now - cur.at < STALE_AFTER;
+  // A different emergency (new alertId), or a closed one, starts fresh.
+  const sameAlert = input.alertId && cur.alertId ? input.alertId === cur.alertId : !cur.resolved;
+  const active = cur.stage !== null && now - cur.at < STALE_AFTER && sameAlert;
   const base = active ? cur : EMPTY;
   const raised = !active || stage > (cur.stage as StageId);
   const newStage = raised ? stage : (cur.stage as StageId);
@@ -97,6 +119,9 @@ export function apply(cur: StoredState, input: AlertInput, now: number): StoredS
     at: raised ? now : cur.at,
     symptoms: unique([...base.symptoms, ...(input.symptoms ?? [])]),
     chat: [...base.chat, ...added].slice(-16),
+    alertId: input.alertId ?? base.alertId,
+    resolved: base.resolved || !!input.resolved,
+    resolvedBy: base.resolved ? base.resolvedBy : input.resolved ? "elder" : undefined,
     responded: raised ? false : base.responded,
     version: now,
   };
@@ -109,6 +134,9 @@ export function view(state: StoredState, now: number) {
     symptoms: state.symptoms,
     chat: state.chat,
     responded: state.responded,
+    resolved: state.resolved,
+    resolvedBy: state.resolvedBy ?? null,
+    alertId: state.alertId ?? null,
     version: state.version,
     ageMs: state.stage ? Math.max(0, now - state.at) : 0,
   };

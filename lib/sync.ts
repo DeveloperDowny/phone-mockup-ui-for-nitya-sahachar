@@ -19,6 +19,8 @@ export interface AlertState {
   /** The live conversation from the call. Empty when the alert came from the admin page. */
   chat: ChatEntry[];
   responded: boolean;
+  resolved: boolean;
+  resolvedBy: "elder" | "family" | null;
 }
 
 interface ServerView {
@@ -26,6 +28,8 @@ interface ServerView {
   symptoms: string[];
   chat: ChatEntry[];
   responded: boolean;
+  resolved: boolean;
+  resolvedBy: "elder" | "family" | null;
   version: number;
   ageMs: number;
 }
@@ -33,7 +37,7 @@ interface ServerView {
 const KEY = "nitya-sahachar-alert";
 const CHANNEL = "nitya-sahachar";
 const POLL_MS = 1000;
-const EMPTY: AlertState = { stage: null, triggeredAt: 0, symptoms: [], chat: [], responded: false };
+const EMPTY: AlertState = { stage: null, triggeredAt: 0, symptoms: [], chat: [], responded: false, resolved: false, resolvedBy: null };
 
 function read(): AlertState {
   try {
@@ -69,12 +73,13 @@ export function setAlert(stage: StageId | null) {
   post({ stage, symptoms, replace: true });
 }
 
-/** A phone tapped Yes or No: someone has responded, so the hospital is not called automatically. */
-export function respond() {
+/** A phone tapped Yes or No: someone has responded, so the hospital is not called automatically.
+ *  `safe` = the tap was "Is she safe? → Yes", which closes the emergency (Sahachar says goodbye, no call back). */
+export function respond(safe = false) {
   const cur = read();
-  if (!cur.stage || cur.responded) return;
-  publish({ ...cur, responded: true });
-  post({ action: "respond" });
+  if (!cur.stage || (cur.responded && !safe) || cur.resolved) return;
+  publish({ ...cur, responded: true, resolved: cur.resolved || safe, resolvedBy: safe ? "family" : cur.resolvedBy });
+  post({ action: "respond", safe });
 }
 
 export function useAlertState(): AlertState {
@@ -105,6 +110,8 @@ export function useAlertState(): AlertState {
               symptoms: v.symptoms ?? [],
               chat: v.chat ?? [],
               responded: !!v.responded,
+              resolved: !!v.resolved,
+              resolvedBy: v.resolvedBy ?? null,
             };
             setState(next);
             try {

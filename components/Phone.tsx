@@ -11,6 +11,9 @@ import {
 } from "@/lib/scenario";
 import { respond, type ChatEntry } from "@/lib/sync";
 
+/** "Yes" to this question closes the emergency. */
+const SAFE_QUESTION = "Is she safe?";
+
 export type PhoneStatus = "idle" | "waiting" | "ringing" | "delivered";
 
 interface Props {
@@ -121,7 +124,7 @@ function AlertScreen({
   const [answered, setAnswered] = useState<Record<string, "yes" | "no">>({});
   const answer = (q: string, a: "yes" | "no") => {
     setAnswered((cur) => ({ ...cur, [q]: a }));
-    respond();
+    respond(q === SAFE_QUESTION && a === "yes");
   };
   return (
     <div className="alert-screen">

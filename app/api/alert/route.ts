@@ -43,6 +43,9 @@ export async function POST(req: Request) {
     .map((r) => r.slice(0, 300));
   if (input.note !== undefined && typeof input.note !== "string") input.note = undefined;
   if (input.note) input.note = input.note.slice(0, 200);
+  input.alertId = typeof input.alertId === "string" ? input.alertId.slice(0, 40) : undefined;
+  input.resolved = input.resolved === true;
+  input.safe = input.safe === true;
 
   try {
     const { state, now } = await load();

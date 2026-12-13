@@ -6,7 +6,7 @@ import { ESCALATE_AFTER, PERSONAS, RING_DURATION, RING_GAP, STAGES, type Persona
 import { setAlert, useAlertState, useNow } from "@/lib/sync";
 
 export default function PhonesPage() {
-  const { stage: stageId, triggeredAt, symptoms, chat, responded } = useAlertState();
+  const { stage: stageId, triggeredAt, symptoms, chat, responded, resolved, resolvedBy } = useAlertState();
   const now = useNow();
   const stage = STAGES.find((s) => s.id === stageId) ?? null;
 
@@ -47,7 +47,11 @@ export default function PhonesPage() {
             <span className="stage-pill">Stage {stage.id}</span>
             <span className="stage-title">{stage.title}</span>
             <span className="stage-trigger">{stage.trigger}</span>
-            {stage.id === 2 &&
+            {resolved ? (
+              <span className="stage-timer ok">
+                ✓ Resolved · {resolvedBy === "family" ? "family confirmed she is safe" : "she says she is okay"}
+              </span>
+            ) : stage.id === 2 &&
               (responded ? (
                 <span className="stage-timer ok">✓ Jawab mil gaya</span>
               ) : (
